@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cloudperch</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#101211;--panel:#1d211f;--line:#353b37;--text:#f4f7f4;--dim:#a9b2ab;--green:#2fbf3a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 70% at 80% 0,#14381a 0,var(--bg) 60%) fixed;color:var(--text);font:16px/1.45 "Figtree",system-ui,sans-serif}
+header,main{padding:18px 4vw}header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim)}
+h1{margin:0;font-size:1.4rem;color:var(--text)}
+button,input{font:inherit;color:inherit;border:0;border-radius:6px;background:var(--panel);padding:10px 18px}
+button{cursor:pointer;font-weight:600}button.go{background:var(--green);color:#031a05}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center}nav [data-view]{background:none;color:var(--dim);border-bottom:3px solid transparent;border-radius:0}
+nav [aria-pressed=true]{color:var(--text);border-color:var(--green)}#search{margin-left:auto}
+#hero{position:relative;isolation:isolate;overflow:hidden;min-height:min(46vh,420px);display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:28px;margin:16px 0;border-radius:10px;background:var(--panel)}
+#backdrop{position:absolute;inset:0;z-index:-1;background:center 25%/cover;filter:brightness(.45)}
+#title{margin:0 0 14px;font-size:clamp(1.8rem,5vw,3.4rem);line-height:1.1}.actions{display:flex;gap:10px;flex-wrap:wrap}
+h2{font-size:1.1rem;margin:22px 0 4px}
+#recentRow,#grid{display:flex;gap:14px;padding:10px 6px 16px}#recentRow{overflow-x:auto}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+.tile{position:relative;flex:0 0 140px;aspect-ratio:2/3;padding:0;overflow:hidden;background:var(--panel)}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile span{position:absolute;inset:auto 0 0;padding:22px 8px 8px;background:linear-gradient(transparent,#000d);font-size:.9rem;text-align:left}
+.tile:hover,.tile:focus-visible,.tile.on{outline:3px solid #fff;outline-offset:3px}
+#stage{position:fixed;inset:0;z-index:2;background:#000;display:flex;flex-direction:column}#stage .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px;background:var(--bg)}
+#video{flex:1;position:relative;min-height:0}#video video{width:100%;height:100%;object-fit:contain}
+#code{font-size:2.5rem;font-weight:700;letter-spacing:.1em;margin:12px 0}#link{color:var(--green)}
+@media(max-width:600px){#search{margin-left:0;width:100%}}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;max-width:520px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row button{min-width:130px}#panel img{width:96px;border-radius:50%}
+</style></head><body>
+<header><h1>Cloudperch</h1><span id="pad">No controller. Press a button on it to connect.</span></header>
+<main>
+<p id="msg" role="status"></p>
+<section id="lock" hidden><p>Enter your passcode. Leave it empty if you didn't set one.</p><input id="pass" type="password" aria-label="Passcode"> <button class="go" id="unlock">Unlock</button></section>
+<section id="signin" hidden><p>Sign in on Microsoft's own page. Cloudperch never sees your password.</p><button class="go" id="start">Get sign-in code</button><p id="code"></p><a id="link" target="_blank" rel="noopener"></a></section>
+<section id="library" hidden><nav><button data-view="all" aria-pressed="true">Home</button><button data-view="fav">Favorites</button><button data-view="recent">Recently played</button><button data-view="remote">Remote play</button><button data-view="controls">Controls</button><button data-view="account">Account</button><input id="search" type="search" placeholder="Search games" aria-label="Search games"></nav>
+<div id="panel" hidden></div><div id="games"><div id="hero"><div id="backdrop"></div><h2 id="title"></h2><div class="actions"><button class="go" id="play">Play</button><button id="fav">Add favorite</button></div></div>
+<div id="recent"><h2>Jump back in</h2><div id="recentRow"></div></div><h2 id="heading">All games</h2><div id="grid"></div></div></section>
+</main>
+<div id="stage" hidden><div class="bar"><button id="stop">Leave game</button><button id="full">Fullscreen</button><span id="state" role="status"></span></div><div id="video"></div></div>
+<script src="/player.js"></script><script src="/input.js"></script><script src="/app.js"></script></body></html>

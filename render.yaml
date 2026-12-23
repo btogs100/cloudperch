@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: cloudperch
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_PASSCODE
+        sync: false
