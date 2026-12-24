@@ -25,11 +25,33 @@ const held = new Set();
 const streaming = () => !document.getElementById('stage').hidden;
 for (const type of ['keydown', 'keyup']) addEventListener(type, e => {
   if (type === 'keyup') held.delete(e.code);
-  if (!streaming() || !Object.values(keys).includes(e.code)) return;
+  if (nativeInput || !streaming() || !Object.values(keys).includes(e.code)) return;
   if (type === 'keydown') held.add(e.code);
   e.preventDefault(); // stops Space or Enter pressing the on-screen buttons
 });
 addEventListener('blur', () => held.clear());
+
+// Real keyboard, mouse and touch, sent through the library's own input channel.
+let nativeInput = false, unhook = () => {};
+function hookNative(channel, area) {
+  unhook();
+  const off = new AbortController(), opt = { signal: off.signal, passive: false };
+  const pointer = move => e => {
+    if (e.pointerType === 'mouse' && !nativeInput) return;
+    if (move) channel.onPointerMove(e); else channel.onPointerClick(e);
+  };
+  area.addEventListener('pointerdown', pointer(false), opt);
+  area.addEventListener('pointerup', pointer(false), opt);
+  area.addEventListener('pointercancel', pointer(false), opt);
+  area.addEventListener('pointermove', pointer(true), opt);
+  area.addEventListener('contextmenu', e => e.preventDefault(), opt);
+  addEventListener('keydown', e => {
+    if (!nativeInput || !document.pointerLockElement) return;
+    e.preventDefault(); channel.onKeyDown(e);
+  }, opt);
+  addEventListener('keyup', e => { if (nativeInput) channel.onKeyUp(e); }, opt);
+  unhook = () => off.abort();
+}
 
 function readInput() {
   const pad = [...navigator.getGamepads()].find(Boolean);

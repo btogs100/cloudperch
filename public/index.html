@@ -22,7 +22,7 @@ h2{font-size:1.1rem;margin:22px 0 4px}
 .tile span{position:absolute;inset:auto 0 0;padding:22px 8px 8px;background:linear-gradient(transparent,#000d);font-size:.9rem;text-align:left}
 .tile:hover,.tile:focus-visible,.tile.on{outline:3px solid #fff;outline-offset:3px}
 #stage{position:fixed;inset:0;z-index:2;background:#000;display:flex;flex-direction:column}#stage .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px;background:var(--bg)}
-#video{flex:1;position:relative;min-height:0}#video video{width:100%;height:100%;object-fit:contain}
+#video{touch-action:none;flex:1;position:relative;min-height:0}#video video{width:100%;height:100%;object-fit:contain}
 #code{font-size:2.5rem;font-weight:700;letter-spacing:.1em;margin:12px 0}#link{color:var(--green)}
 @media(max-width:600px){#search{margin-left:0;width:100%}}
 .row{display:flex;gap:12px;align-items:center;justify-content:space-between;max-width:520px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -37,5 +37,5 @@ h2{font-size:1.1rem;margin:22px 0 4px}
 <div id="panel" hidden></div><div id="games"><div id="hero"><div id="backdrop"></div><h2 id="title"></h2><div class="actions"><button class="go" id="play">Play</button><button id="fav">Add favorite</button></div></div>
 <div id="recent"><h2>Jump back in</h2><div id="recentRow"></div></div><h2 id="heading">All games</h2><div id="grid"></div></div></section>
 </main>
-<div id="stage" hidden><div class="bar"><button id="stop">Leave game</button><button id="full">Fullscreen</button><span id="state" role="status"></span></div><div id="video"></div></div>
+<div id="stage" hidden><div class="bar"><button id="stop">Leave game</button><button id="full">Fullscreen</button><button id="mode"></button><span id="hint"></span><span id="state" role="status"></span></div><div id="video"></div></div>
 <script src="/player.js"></script><script src="/input.js"></script><script src="/app.js"></script></body></html>

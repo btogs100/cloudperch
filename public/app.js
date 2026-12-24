@@ -54,7 +54,7 @@ const row = (label, action) => { const r = el('div', '', { className: 'row' }); 
 async function panel() {
   const at = view, box = $('panel'), put = (...n) => { if (view === at) box.replaceChildren(...n); };
   if (at === 'controls') return put(
-    el('h2', 'Keyboard controls'), el('p', 'Used in games when no controller is connected. Click a key, then press the new one. Esc cancels.'),
+    el('h2', 'Keyboard controls'), el('p', 'Used when no controller is connected and a game is set to "act as controller". Click a key, then press the new one. Esc cancels.'),
     ...ACTIONS.map(([id, label]) => {
       const b = el('button', keyName(keys[id]));
       b.onclick = () => {
@@ -109,8 +109,17 @@ $('fav').onclick = () => {
   render();
 };
 
+let playing;
+function setMode(on) {
+  nativeInput = on; held.clear();
+  if (!on && document.pointerLockElement) document.exitPointerLock();
+  $('mode').textContent = on ? 'Keys: keyboard and mouse' : 'Keys: act as controller';
+  $('hint').textContent = on ? 'Click the video to capture the mouse.' : '';
+}
+
 async function launch(game, remote) {
   const me = ++run, status = t => { $('state').textContent = t; };
+  playing = game.id; setMode(saved('native').includes(game.id));
   const check = () => { if (me !== run) throw new Error('cancelled'); };
   $('stage').hidden = false; status('Asking Xbox to start ' + game.name + '…');
   try {
@@ -122,7 +131,8 @@ async function launch(game, remote) {
       status(state === 'WaitingForResources' ? 'Waiting in the queue…' : 'Preparing your game…');
       await wait(1000);
     }
-    player = new (xCloudPlayer.default || xCloudPlayer)('video', { input_driver: inputDriver(), input_mousekeyboard_config: { keymapping: {} } });
+    player = new (xCloudPlayer.default || xCloudPlayer)('video', { input_driver: inputDriver(), input_mousekeyboard_config: { keymapping: {} },
+      input_mousekeyboard: true, input_touch: navigator.maxTouchPoints > 0 });
     player.bind();
     player.setSdpHandler(async (_, offer) => player.setRemoteOffer((await api('stream/sdp', { sdp: offer.sdp, chat: true })).sdp));
     player.getEventBus().on('connectionstate', e => {
@@ -132,18 +142,20 @@ async function launch(game, remote) {
       if (e.state === 'failed') status('Connection lost. Leave the game and start it again.');
     });
     const offer = await player.createOffer();
+    hookNative(player.getChannelProcessor('input'), $('video'));
     const answer = await api('stream/sdp', { sdp: offer.sdp }); check();
     player.setRemoteOffer(answer.sdp);
     await wait(1500); check();
     const candidates = Object.values(player.getIceCandidates()).map(c => ({ candidate: c.candidate, sdpMid: c.sdpMid, sdpMLineIndex: c.sdpMLineIndex }));
-    const remote = await api('stream/ice', { candidates }); check();
-    player.setIceCandidates(remote);
+    const theirs = await api('stream/ice', { candidates }); check();
+    player.setIceCandidates(theirs);
     keepalive = setInterval(() => api('stream/keepalive', {}).catch(() => status('Xbox stopped answering.')), 30000);
   } catch (e) { if (me === run) status(e.message); }
 }
 
 async function leave() {
-  run++; clearInterval(keepalive);
+  run++; clearInterval(keepalive); unhook();
+  if (document.pointerLockElement) document.exitPointerLock();
   try { player?.close(); } catch {}
   player = undefined; $('video').replaceChildren(); $('stage').hidden = true;
   render();
@@ -153,6 +165,12 @@ async function leave() {
 $('unlock').onclick = () => api('unlock', { passcode: $('pass').value }).then(refresh).catch(e => say(e.message));
 $('start').onclick = () => api('signin', {}).then(refresh).catch(e => say(e.message));
 $('stop').onclick = leave;
+$('mode').onclick = () => {
+  setMode(!nativeInput);
+  const others = saved('native').filter(id => id !== playing);
+  save('native', nativeInput ? [...others, playing] : others);
+  $('mode').blur();
+};
 $('full').onclick = () => $('stage').requestFullscreen?.();
 $('search').oninput = render;
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
