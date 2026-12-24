@@ -1,6 +1,8 @@
 const express = require('express');
 const crypto = require('crypto');
 const path = require('path');
+const fs = require('fs');
+const UserToken = require('xal-node/dist/lib/tokens/usertoken').default;
 const { Msal, TokenStore } = require('xal-node');
 
 const PASS = process.env.APP_PASSCODE || '';
@@ -8,7 +10,54 @@ if (process.env.NODE_ENV === 'production' && PASS.length < 8) {
   throw new Error('Set APP_PASSCODE (8+ characters) before deploying.');
 }
 
-// Tokens live only in server memory. A restart signs you out.
+// Sign-in is remembered in an encrypted, HttpOnly cookie, so it survives server restarts.
+function secret() {
+  const set = process.env.SESSION_SECRET || PASS;
+  if (set) return set;
+  const file = path.join(__dirname, '.secret'); // local use without a passcode
+  if (!fs.existsSync(file)) fs.writeFileSync(file, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+  return fs.readFileSync(file, 'utf8');
+}
+const KEY = crypto.scryptSync(secret(), 'cloudperch-cookie', 32);
+const DAYS30 = 30 * 864e5;
+function seal(data) {
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', KEY, iv);
+  const body = Buffer.concat([c.update(JSON.stringify(data)), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), body]).toString('base64url');
+}
+function unseal(text) {
+  try {
+    const b = Buffer.from(text, 'base64url'), d = crypto.createDecipheriv('aes-256-gcm', KEY, b.subarray(0, 12), { authTagLength: 16 });
+    d.setAuthTag(b.subarray(12, 28));
+    const data = JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]));
+    return data.until > Date.now() ? data : null;
+  } catch { return null; }
+}
+const cookie = (req, name) => new RegExp(`(?:^|; )${name}=([\\w-]+)`).exec(req.headers.cookie || '')?.[1];
+const options = req => ({ httpOnly: true, sameSite: 'strict', secure: req.secure, maxAge: DAYS30 });
+
+function restore(req, res) {
+  const data = unseal(cookie(req, 'cpk') || '');
+  if (!data) return;
+  const store = new MemoryStore();
+  store.setUserToken(new UserToken({ refresh_token: data.refresh, expires_in: 0 }));
+  const id = sid(req) || crypto.randomBytes(32).toString('hex');
+  const s = { msal: new Msal(store), store, signedIn: true };
+  sessions.set(id, s);
+  res.cookie('cp', id, options(req));
+  return s;
+}
+
+// Microsoft can issue a new refresh token at any time, so save the latest one with each reply.
+function remember(req, res) {
+  const json = res.json.bind(res);
+  res.json = body => {
+    const refresh = req.s.signedIn && sessions.has(sid(req)) && req.s.store?.getUserToken()?.data.refresh_token;
+    if (refresh) res.cookie('cpk', seal({ refresh, until: Date.now() + DAYS30 }), options(req));
+    return json(body);
+  };
+}
+
 class MemoryStore extends TokenStore { load() { return true; } save() {} removeAll() { this._userToken = undefined; } }
 const sessions = new Map();
 const app = express();
@@ -32,12 +81,13 @@ app.post('/api/unlock', wrap((req, res) => {
   if (!crypto.timingSafeEqual(hash(req.body.passcode || ''), hash(PASS))) throw fail(401, 'Wrong passcode.');
   const id = crypto.randomBytes(32).toString('hex');
   sessions.set(id, {});
-  res.cookie('cp', id, { httpOnly: true, sameSite: 'strict', secure: req.secure, maxAge: 7 * 864e5 }).json({ ok: true });
+  res.cookie('cp', id, options(req)).json({ ok: true });
 }));
 
 app.use('/api', wrap((req, res, next) => {
-  req.s = sessions.get(sid(req));
+  req.s = sessions.get(sid(req)) || restore(req, res);
   if (!req.s) throw fail(401, 'Locked');
+  if (req.path !== '/signout') remember(req, res);
   next();
 }));
 
@@ -45,7 +95,8 @@ app.get('/api/status', (req, res) => res.json({ signedIn: !!req.s.signedIn, code
 
 app.post('/api/signin', wrap(async (req, res) => {
   const s = req.s;
-  s.msal = new Msal(new MemoryStore());
+  s.store = new MemoryStore();
+  s.msal = new Msal(s.store);
   const d = await s.msal.doDeviceCodeAuth();
   s.code = { userCode: d.user_code, url: d.verification_uri };
   s.signedIn = false; s.authError = undefined;
@@ -56,7 +107,7 @@ app.post('/api/signin', wrap(async (req, res) => {
   res.json(s.code);
 }));
 
-app.post('/api/signout', (req, res) => { sessions.delete(sid(req)); res.clearCookie('cp').json({ ok: true }); });
+app.post('/api/signout', (req, res) => { sessions.delete(sid(req)); res.clearCookie('cp').clearCookie('cpk').json({ ok: true }); });
 
 async function host(s, kind) {
   if (!s.signedIn) throw fail(401, 'Sign in with Microsoft first.');
